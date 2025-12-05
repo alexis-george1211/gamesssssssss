@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game - Kiat Style</title>
+<style>
+body {
+    margin:0; padding:20px;
+    background:linear-gradient(135deg,#6e8efb,#a777e3);
+    font-family:'Poppins',sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+    min-height:100vh; color:#fff;
+}
+h2 { margin:10px; font-weight:700; font-size:28px; text-shadow:0 2px 5px rgba(0,0,0,0.3);}
+.controls {
+    display:flex; flex-wrap:wrap; gap:12px; justify-content:center; align-items:center; margin-bottom:15px;
+}
+.controls select,.controls button,.controls input[type="file"] {
+    padding:10px 16px; font-size:16px; border-radius:12px; border:none; cursor:pointer;
+    transition:all 0.25s ease; box-shadow:0 4px 15px rgba(0,0,0,0.2);
+}
+.controls button { background:#ff758c; color:#fff; font-weight:600;}
+.controls button:hover { background:#ff5f76;}
+.controls select,.controls input[type="file"] { background:rgba(255,255,255,0.9); color:#333;}
+.controls select:hover,.controls input[type="file"]:hover { background:rgba(255,255,255,1);}
+.stats { display:flex; justify-content:space-between; width:90%; max-width:420px; font-size:16px; font-weight:600; margin-bottom:10px; text-shadow:0 1px 2px rgba(0,0,0,0.3);}
+#puzzle-box {
+    width:min(92vw,92vh,420px);
+    height:min(92vw,92vh,420px);
+    display:block; border-radius:20px; overflow:hidden;
+    background:rgba(255,255,255,0.15); backdrop-filter:blur(10px);
+    box-shadow:0 8px 25px rgba(0,0,0,0.3);
+    border:2px solid rgba(255,255,255,0.3);
+    position:relative;
+}
+.tile {
+    border-radius:10px; border:1px solid rgba(255,255,255,0.3);
+    background-size:100% 100%; background-repeat:no-repeat;
+    transition: transform 0.3s ease, border 0.3s ease;
+    display:flex; justify-content:center; align-items:center; cursor:pointer;
+    box-shadow:0 2px 8px rgba(0,0,0,0.2);
+    position:absolute;
+}
+.tile.selected { outline:3px solid #ffeb3b;}
+.tile.correct { border:3px solid #4caf50;}
+#winScreen {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: none; justify-content: center; align-items: center;
+    flex-direction: column; color: #fff; font-size: 2rem; z-index:100;
+    transition: opacity 0.3s ease;
+}
+#winScreen h1 { font-size:3rem; margin-bottom:10px; text-align:center; }
+#winScreen p { font-size:1.2rem; margin-bottom:20px; text-align:center; }
+#winScreen button {
+    padding:12px 25px; font-size:1.1rem; border-radius:12px; border:none;
+    background:#ff758c; color:#fff; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(0,0,0,0.3);
+    transition: background 0.25s ease;
+}
+#winScreen button:hover { background:#ff5f76; }
+</style>
+</head>
+<body>
+
+<h2>Basta Games</h2>
+
+<div class="controls">
+<select id="chooseImg">
+<option value="1">Image 1</option>
+<option value="2">Image 2</option>
+<option value="3">Image 3</option>
+</select>
+
+<input type="file" id="yourUpload">
+
+<select id="gridChoice">
+<option value="3">3 × 3</option>
+<option value="4">4 × 4</option>
+<option value="5">5 × 5</option>
+</select>
+
+<button onclick="startPuzzle()">Start Puzzle</button>
+</div>
+
+<div class="stats">
+<div id="moves">Moves: 0</div>
+<div id="timer">Time: 0s</div>
+</div>
+
+<div id="puzzle-box"></div>
+
+<div id="winScreen">
+<h1>Te Congrats!</h1>
+<p id="finalStats">Moves: 0 | Time: 0s</p>
+<button onclick="startPuzzle()">B?! Isa pa bi?</button>
+</div>
+
+<script>
+const builtImages=["image1.png","image2.jpeg","hehe copy.jpg"];
+let grid=3, tiles=[], imgSrc=builtImages[0], moves=0, timer=0, timerInterval, firstTile=null;
+
+document.getElementById("chooseImg").addEventListener("change", e=>{
+    imgSrc=builtImages[e.target.value-1];
+});
+document.getElementById("yourUpload").addEventListener("change", e=>{
+    const file=e.target.files[0]; if(file) imgSrc=URL.createObjectURL(file);
+});
+
+function startPuzzle(){
+    const box=document.getElementById("puzzle-box");
+    grid=parseInt(document.getElementById("gridChoice").value);
+    moves=0; timer=0; firstTile=null; updateStats();
+    clearInterval(timerInterval);
+    timerInterval=setInterval(()=>{timer++; updateStats();},1000);
+    document.getElementById("winScreen").style.display="none";
+
+    box.innerHTML="";
+    tiles=[];
+    const size=box.clientWidth/grid;
+
+    for(let r=0;r<grid;r++){
+        for(let c=0;c<grid;c++){
+            const tile=document.createElement("div");
+            tile.className="tile";
+            tile.dataset.correct=r*grid+c;
+            tile.dataset.row=r;
+            tile.dataset.col=c;
+            tile.style.width=`${size}px`;
+            tile.style.height=`${size}px`;
+            tile.style.backgroundImage=`url('${imgSrc}')`;
+            tile.style.backgroundSize=`${grid*100}% ${grid*100}%`;
+            tile.style.backgroundPosition=`${(c*100)/(grid-1)}% ${(r*100)/(grid-1)}%`;
+            tile.style.transform=`translate(${c*size}px, ${r*size}px)`;
+            tile.addEventListener("click",()=>tileClick(tile));
+            tiles.push(tile);
+            box.appendChild(tile);
+        }
+    }
+
+    shuffleTiles();
+    updateTilePositions();
+    highlightCorrect();
+}
+
+function shuffleTiles(){
+    for(let i=tiles.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [tiles[i],tiles[j]]=[tiles[j],tiles[i]];
+    }
+    tiles.forEach((tile,i)=>{
+        tile.dataset.row=Math.floor(i/grid);
+        tile.dataset.col=i%grid;
+    });
+}
+
+function updateTilePositions(){
+    const size=document.getElementById("puzzle-box").clientWidth/grid;
+    tiles.forEach(tile=>{
+        const r=parseInt(tile.dataset.row);
+        const c=parseInt(tile.dataset.col);
+        tile.style.width=`${size}px`;
+        tile.style.height=`${size}px`;
+        tile.style.transform=`translate(${c*size}px, ${r*size}px)`;
+    });
+}
+
+function tileClick(tile){
+    if(!firstTile){
+        firstTile=tile;
+        tile.classList.add("selected");
+    } else if(firstTile===tile){
+        firstTile.classList.remove("selected");
+        firstTile=null;
+    } else {
+        const r1=parseInt(firstTile.dataset.row), c1=parseInt(firstTile.dataset.col);
+        const r2=parseInt(tile.dataset.row), c2=parseInt(tile.dataset.col);
+        firstTile.dataset.row=r2; firstTile.dataset.col=c2;
+        tile.dataset.row=r1; tile.dataset.col=c1;
+        updateTilePositions();
+        firstTile.classList.remove("selected");
+        firstTile=null;
+        moves++; updateStats();
+        highlightCorrect();
+        checkWin();
+    }
+}
+
+function highlightCorrect(){
+    tiles.forEach(tile=>{
+        const correct=parseInt(tile.dataset.correct);
+        const r=parseInt(tile.dataset.row);
+        const c=parseInt(tile.dataset.col);
+        const correctRow=Math.floor(correct/grid), correctCol=correct%grid;
+        if(r===correctRow && c===correctCol){
+            tile.classList.add("correct");
+        } else tile.classList.remove("correct");
+    });
+}
+
+function updateStats(){
+    document.getElementById("moves").textContent=`Moves: ${moves}`;
+    document.getElementById("timer").textContent=`Time: ${timer}s`;
+}
+
+function checkWin(){
+    for(let tile of tiles){
+        const correct=parseInt(tile.dataset.correct);
+        const r=parseInt(tile.dataset.row);
+        const c=parseInt(tile.dataset.col);
+        if(Math.floor(correct/grid)!==r || correct%grid!==c) return;
+    }
+    clearInterval(timerInterval);
+    document.getElementById("finalStats").textContent=`Moves: ${moves} | Time: ${timer}s`;
+    document.getElementById("winScreen").style.display="flex";
+}
+
+// Make responsive on window resize
+window.addEventListener("resize", updateTilePositions);
+</script>
+
+</body>
+</html>
